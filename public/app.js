@@ -3,7 +3,7 @@
  * includes and assets are loaded from the same release as app.js itself.
  */
 const SCRIPT_BASE_URL = document.currentScript?.src?.replace(/[^/]*$/, '')
-    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.12/public/';
+    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.13/public/';
 
 /** Edge Functions im Supabase-Projekt avrio-services. */
 const SHORTLINK_URL = 'https://sxaflpiqtgwfzkybmwzn.supabase.co/functions/v1/destag-shortlink';
@@ -501,6 +501,7 @@ class WebflowApp {
             .catch(err => console.warn('Konfiguration nicht vollständig angewendet:', err))
             .finally(() => this.preloadPdfTools());
         this.setupCenterModel();
+        this.setupScrollHints();
         this.setupTypeformRedirect();
         this.setupPdfLeaveReport();
         this.setupDynamicTypeforms();
@@ -858,6 +859,81 @@ class WebflowApp {
         notice.setAttribute('role', 'status');
         notice.textContent = SUBMIT_NOTICE_TEXT;
         container.appendChild(notice);
+    }
+
+    /**
+     * Arrow buttons and edge fades for Expivi's horizontal tile rows (e.g. the
+     * gravestone models), so it is visible that more tiles follow. Expivi renders
+     * the rows itself, also later when an accordion opens, so new rows are picked
+     * up through a MutationObserver. app.css only shows the arrows on small screens.
+     */
+    setupScrollHints() {
+        const root = document.querySelector(this.cfg.optionContainer);
+        if (!root) return;
+
+        const update = (row, buttons) => {
+            const max = row.scrollWidth - row.clientWidth;
+            const atStart = row.scrollLeft <= 2;
+            const atEnd = row.scrollLeft >= max - 2;
+            row.dataset.scrollStart = atStart ? '1' : '0';
+            row.dataset.scrollEnd = atEnd ? '1' : '0';
+
+            const wrap = row.parentElement;
+            if (!wrap) return;
+            // Middle of the first tile row (the tiles are square, labels sit below).
+            const tile = row.querySelector('.thumbnail-item');
+            const tileHeight = tile ? tile.offsetHeight : row.clientHeight;
+            const top = `${row.offsetTop + tileHeight / 2}px`;
+
+            for (const btn of buttons) {
+                // Expivi may re-render the wrapper; put the button back if it got dropped.
+                if (btn.parentElement !== wrap) wrap.append(btn);
+                btn.style.top = top;
+                btn.hidden = btn.dataset.dir === 'prev' ? atStart : atEnd;
+            }
+        };
+
+        const makeButton = (row, dir) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'destag-scroll-btn';
+            btn.dataset.dir = dir;
+            btn.setAttribute('aria-label', dir === 'prev' ? 'Zurück blättern' : 'Weiter blättern');
+            btn.innerHTML = dir === 'prev'
+                ? '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                : '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            btn.addEventListener('click', () => {
+                row.scrollBy({ left: (dir === 'prev' ? -1 : 1) * row.clientWidth * 0.8, behavior: 'smooth' });
+            });
+            return btn;
+        };
+
+        const attach = (row) => {
+            if (row.dataset.scrollHint) return;
+            row.dataset.scrollHint = '1';
+            if (row.parentElement) row.parentElement.dataset.scrollWrap = '1';
+
+            const buttons = [makeButton(row, 'prev'), makeButton(row, 'next')];
+            const refresh = () => update(row, buttons);
+
+            row.addEventListener('scroll', refresh, { passive: true });
+            if (window.ResizeObserver) new ResizeObserver(refresh).observe(row);
+            refresh();
+        };
+
+        let queued = false;
+        const scan = () => {
+            queued = false;
+            root.querySelectorAll('.horizontal-scroll-tiles').forEach(attach);
+        };
+
+        new MutationObserver(() => {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(scan);
+        }).observe(root, { childList: true, subtree: true });
+
+        scan();
     }
 
     /**

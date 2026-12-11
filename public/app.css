@@ -73,6 +73,11 @@
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
+/* Slider-Pfeile nur auf dem Smartphone (siehe unten) */
+.destag-scroll-btn {
+    display: none;
+}
+
 /* Smartphone (bis 767px, wie Webflow-Breakpoint "small") */
 @media (max-width: 767px) {
     /* Quadratische 3D-Ansicht statt fester 600px, damit das Grab nicht seitlich angeschnitten wird */
@@ -104,10 +109,55 @@
         margin-right: 12px !important;
     }
 
-    /* Ausblenden am rechten Rand als Hinweis, dass man wischen kann */
-    .expivi .horizontal-scroll-tiles {
-        -webkit-mask-image: linear-gradient(to right, #000 80%, transparent);
-        mask-image: linear-gradient(to right, #000 80%, transparent);
+    /* Ausblenden an der Seite, auf der es weitergeht (Attribute setzt app.js) */
+    .expivi .horizontal-scroll-tiles[data-scroll-start="1"][data-scroll-end="0"] {
+        -webkit-mask-image: linear-gradient(to right, #000 75%, transparent);
+        mask-image: linear-gradient(to right, #000 75%, transparent);
+    }
+
+    .expivi .horizontal-scroll-tiles[data-scroll-start="0"][data-scroll-end="0"] {
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+        mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+    }
+
+    .expivi .horizontal-scroll-tiles[data-scroll-start="0"][data-scroll-end="1"] {
+        -webkit-mask-image: linear-gradient(to left, #000 75%, transparent);
+        mask-image: linear-gradient(to left, #000 75%, transparent);
+    }
+
+    /* Pfeile links/rechts am Slider */
+    [data-scroll-wrap] {
+        position: relative;
+    }
+
+    .expivi .destag-scroll-btn {
+        display: flex;
+        position: absolute;
+        z-index: 2;
+        width: 36px;
+        height: 36px;
+        margin-top: -18px;
+        padding: 0;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 50%;
+        background: #fff;
+        color: #000;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+    }
+
+    .expivi .destag-scroll-btn[data-dir="prev"] {
+        left: 0;
+    }
+
+    .expivi .destag-scroll-btn[data-dir="next"] {
+        right: 0;
+    }
+
+    .expivi .destag-scroll-btn[hidden] {
+        display: none;
     }
 
     /* Farbfelder mit weniger Rand, damit mehr Spalten nebeneinander passen */
