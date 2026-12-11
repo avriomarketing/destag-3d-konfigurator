@@ -3,7 +3,7 @@
  * includes and assets are loaded from the same release as app.js itself.
  */
 const SCRIPT_BASE_URL = document.currentScript?.src?.replace(/[^/]*$/, '')
-    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.13/public/';
+    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.14/public/';
 
 /** Edge Functions im Supabase-Projekt avrio-services. */
 const SHORTLINK_URL = 'https://sxaflpiqtgwfzkybmwzn.supabase.co/functions/v1/destag-shortlink';
@@ -488,7 +488,9 @@ class WebflowApp {
      * @param {string} href - Absolute path layout location.
      */
     loadCSS(href) {
-        if (!document.querySelector(`link[href="${href}"]`)) {
+        // Only a real stylesheet counts: a <link rel="preload"> for the same url
+        // (Webflow head) downloads the file but does not apply it.
+        if (!document.querySelector(`link[rel="stylesheet"][href="${href}"]`)) {
             document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
         }
     }
