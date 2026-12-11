@@ -3,7 +3,7 @@
  * includes and assets are loaded from the same release as app.js itself.
  */
 const SCRIPT_BASE_URL = document.currentScript?.src?.replace(/[^/]*$/, '')
-    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.14/public/';
+    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.15/public/';
 
 /** Edge Functions im Supabase-Projekt avrio-services. */
 const SHORTLINK_URL = 'https://sxaflpiqtgwfzkybmwzn.supabase.co/functions/v1/destag-shortlink';
@@ -870,8 +870,8 @@ class WebflowApp {
      * up through a MutationObserver. app.css only shows the arrows on small screens.
      */
     setupScrollHints() {
-        const root = document.querySelector(this.cfg.optionContainer);
-        if (!root) return;
+        // Expivi replaces #optionsContainer when it mounts, so watch the Webflow wrapper.
+        const root = document.querySelector('.expivi') || document.body;
 
         const update = (row, buttons) => {
             const max = row.scrollWidth - row.clientWidth;
