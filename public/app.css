@@ -73,3 +73,45 @@
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
+/* Smartphone (bis 767px, wie Webflow-Breakpoint "small") */
+@media (max-width: 767px) {
+    /* Quadratische 3D-Ansicht statt fester 600px, damit das Grab nicht seitlich angeschnitten wird */
+    #viewerContainer {
+        height: auto;
+        aspect-ratio: 1 / 1;
+    }
+
+    /* Weniger Innenabstand in den Akkordeons, mehr Breite fuer die Auswahl */
+    .expivi .v-expansion-panel-header {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .expivi .v-expansion-panel-content__wrap {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    /* Modell-Vorschaubilder kleiner, damit das naechste Bild angeschnitten sichtbar ist */
+    .expivi .inline-items-container .thumbnail-item,
+    .expivi .inline-items-container .thumbnail-item .v-image,
+    .expivi .inline-items-container .thumbnail-item .v-image__image {
+        width: 100px !important;
+        height: 100px !important;
+    }
+
+    .expivi .inline-items-container .thumbnail-item {
+        margin-right: 12px !important;
+    }
+
+    /* Ausblenden am rechten Rand als Hinweis, dass man wischen kann */
+    .expivi .horizontal-scroll-tiles {
+        -webkit-mask-image: linear-gradient(to right, #000 80%, transparent);
+        mask-image: linear-gradient(to right, #000 80%, transparent);
+    }
+
+    /* Farbfelder mit weniger Rand, damit mehr Spalten nebeneinander passen */
+    .expivi .v-expansion-panel-content .row > .col {
+        padding: 6px;
+    }
+}
