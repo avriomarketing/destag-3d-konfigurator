@@ -3,7 +3,7 @@
  * includes and assets are loaded from the same release as app.js itself.
  */
 const SCRIPT_BASE_URL = document.currentScript?.src?.replace(/[^/]*$/, '')
-    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.10/public/';
+    || 'https://cdn.jsdelivr.net/gh/avriomarketing/destag-3d-konfigurator@v1.0.12/public/';
 
 /** Edge Functions im Supabase-Projekt avrio-services. */
 const SHORTLINK_URL = 'https://sxaflpiqtgwfzkybmwzn.supabase.co/functions/v1/destag-shortlink';
@@ -25,6 +25,12 @@ const TYPEFORM_REDIRECT_TYPES = new Set(['redirect-after-submit', 'thank-you-scr
 const KEEPALIVE_MAX_BYTES = 60000;
 
 const SUBMIT_NOTICE_TEXT = 'Ihre Konfiguration wird übermittelt …';
+
+/** External scripts. The Webflow head preloads the Expivi files under the same urls. */
+const EXPIVI_VIEWER_JS = 'https://assets.expivi.net/viewer/latest/viewer.js';
+const EXPIVI_OPTIONS_JS = 'https://assets.expivi.net/options/latest/js/app.js';
+const EXPIVI_OPTIONS_CSS = 'https://assets.expivi.net/options/latest/css/app.css';
+const TYPEFORM_EMBED_JS = 'https://embed.typeform.com/next/embed.js';
 
 /**
  * Resolves with the given promise, or after `ms` at the latest, so that a
@@ -96,12 +102,21 @@ class WebflowApp {
 
         this.injectGlobalStyles();
 
-        this.loadCSS('https://assets.expivi.net/options/latest/css/app.css');
+        this.loadCSS(EXPIVI_OPTIONS_CSS);
         if (this.cfg.customCssUrl) this.loadCSS(this.cfg.customCssUrl);
 
-        await this.loadJS('https://assets.expivi.net/viewer/latest/viewer.js');
-        await this.loadJS('https://assets.expivi.net/options/latest/js/app.js');
-        await this.loadJS('https://embed.typeform.com/next/embed.js');
+        // Both Expivi files download at the same time but still run in this order.
+        const expiviScripts = Promise.all([
+            this.loadJS(EXPIVI_VIEWER_JS, { ordered: true }),
+            this.loadJS(EXPIVI_OPTIONS_JS, { ordered: true })
+        ]);
+
+        // Typeform is only needed for "Modell anfragen": load it alongside without
+        // holding back the 3D start. initTypeform waits for it (and retries) if needed.
+        this.loadJS(TYPEFORM_EMBED_JS)
+            .catch(err => console.warn('Typeform wird beim Öffnen erneut geladen:', err));
+
+        await expiviScripts;
 
         this.expiviInstance = new window.ExpiviComponent.default(this.cfg);
 
@@ -381,14 +396,18 @@ class WebflowApp {
      * waits for it. A failed load removes its tag and is forgotten, so it can be
      * tried again. Script tags that were already in the page count as loaded.
      * @param {string} src - Absolute script url.
+     * @param {Object} [options]
+     * @param {boolean} [options.ordered=false] - Run in insertion order with other ordered scripts.
      * @returns {Promise<void>}
      */
-    loadJS(src) {
+    loadJS(src, { ordered = false } = {}) {
         if (this.scriptLoads.has(src)) return this.scriptLoads.get(src);
         if (document.querySelector(`script[src="${src}"]`)) return Promise.resolve();
 
         const load = new Promise((res, rej) => {
             const script = document.createElement('script');
+            // async=false: downloads in parallel, runs in insertion order.
+            if (ordered) script.async = false;
             script.src = src;
             script.onload = () => res();
             script.onerror = () => {
@@ -598,6 +617,8 @@ class WebflowApp {
         // Optional "loading" message behind the embed, hidden once Typeform is ready.
         const loaders = document.querySelectorAll(`[data-form-loading="${formId}"]`);
         loaders.forEach(el => { el.style.display = ''; });
+
+        await this.loadJSWithRetry(TYPEFORM_EMBED_JS);
 
         container.innerHTML = '';
         window.tf.createWidget(formId, {
@@ -865,7 +886,7 @@ class WebflowApp {
                 try {
                     const { expiviData, shortUrl } = await this.getFeatureData(false);
                     const pdfLink = this.preparePdfLink(expiviData, shortUrl);
-                    this.initTypeform(shortUrl, container, formId, pdfLink);
+                    await this.initTypeform(shortUrl, container, formId, pdfLink);
                 } catch (err) {
                     console.error('Typeform initialization failed:', err);
                 } finally {
